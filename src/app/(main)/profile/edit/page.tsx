@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PageIntro } from "@/components/page-intro";
-import { withReturnPath } from "@/features/auth/return-path";
+import { safeReturnPath, withReturnPath } from "@/features/auth/return-path";
+import { ImageEditor } from "@/features/media/image-editor";
 import { getViewerId } from "@/features/auth/viewer";
 import { findOwnProfile } from "@/features/profiles/profile-data";
 import { ProfileForm } from "@/features/profiles/profile-form";
@@ -12,7 +13,13 @@ export const metadata = {
   robots: { index: false },
 };
 
-export default async function EditProfilePage() {
+export default async function EditProfilePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ image?: string; next?: string }>;
+}) {
+  const params = await searchParams;
+  const next = params.next ? safeReturnPath(params.next) : "/profile";
   const userId = await getViewerId();
   const supabase = await createServerSupabaseClient({ readOnly: true });
   if (!supabase || !userId) redirect(withReturnPath("/login", "/profile/edit"));
@@ -35,11 +42,19 @@ export default async function EditProfilePage() {
             We couldn’t load your profile. Refresh the page to try again.
           </p>
         ) : (
-          <ProfileForm profile={data} next="/profile" />
+          <ProfileForm profile={data} next={next} />
         )}
       </section>
-      <Link className="text-link profile-back" href="/profile">
-        Back to your profile
+      {params.image === "retry" && (
+        <p className="notice" role="status">
+          Your profile was saved. You can upload the picture again below.
+        </p>
+      )}
+      {data && (
+        <ImageEditor kind="avatars" id={userId} version={data.avatar_version} />
+      )}
+      <Link className="text-link profile-back" href={next}>
+        {next === "/profile" ? "Back to your profile" : "Continue"}
       </Link>
     </>
   );

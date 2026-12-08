@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import type { AuthState } from "@/features/auth/auth-state";
 import { safeReturnPath, withReturnPath } from "@/features/auth/return-path";
+import { optionalImage, storeImage } from "@/features/media/image-storage";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { saveOwnProfile } from "./profile-data";
 import { profileSchema } from "./profile-validation";
@@ -25,6 +26,8 @@ export async function saveProfile(
   const input = profileSchema.safeParse(Object.fromEntries(form));
   if (!input.success)
     return { status: "error", message: input.error.issues[0].message };
+  const avatar = await optionalImage(form, "avatars");
+  if (avatar?.error) return { status: "error", message: avatar.error };
 
   const { error } = await saveOwnProfile(supabase, data.claims.sub, input.data);
   if (error?.code === "23505") {
@@ -39,5 +42,17 @@ export async function saveProfile(
       message: "We couldn’t save your profile. Try again in a minute.",
     };
 
+  if (avatar?.data) {
+    const upload = await storeImage(
+      supabase,
+      "avatars",
+      data.claims.sub,
+      avatar.data,
+    );
+    if (upload.error)
+      redirect(
+        `/profile/edit?${new URLSearchParams({ image: "retry", next })}`,
+      );
+  }
   redirect(next);
 }

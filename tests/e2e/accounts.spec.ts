@@ -1,73 +1,13 @@
 import { randomUUID } from "node:crypto";
+import { expect, test } from "@playwright/test";
 import {
-  expect,
-  test,
-  type APIRequestContext,
-  type Page,
-} from "@playwright/test";
+  fillCredentials,
+  mailpitUrl,
+  openAccountEmail,
+} from "./account-fixtures";
 
-const mailpitUrl = process.env.PLAYWRIGHT_MAILPIT_URL;
 const problemPath = "/problems/campus-food-waste";
 test.use({ trace: "off" });
-
-type InboxResult = { messages: { ID: string; Subject: string }[] };
-type InboxMessage = { HTML: string };
-
-async function openAccountEmail(
-  request: APIRequestContext,
-  page: Page,
-  email: string,
-  subject: string,
-) {
-  if (!mailpitUrl)
-    throw new Error("Set PLAYWRIGHT_MAILPIT_URL to run the account tests.");
-
-  const search = new URL("/api/v1/search", mailpitUrl);
-  search.searchParams.set("query", `to:${email}`);
-  let messageId: string | undefined;
-
-  await expect
-    .poll(
-      async () => {
-        const response = await request.get(search.href);
-        if (!response.ok()) return false;
-        const { messages } = (await response.json()) as InboxResult;
-        messageId = messages?.find(
-          (message) => message.Subject === subject,
-        )?.ID;
-        return Boolean(messageId);
-      },
-      {
-        message: `Expected a local email with subject "${subject}"`,
-        timeout: 12_000,
-      },
-    )
-    .toBe(true);
-
-  const response = await request.get(
-    new URL(`/api/v1/message/${messageId}`, mailpitUrl).href,
-  );
-  const { HTML } = (await response.json()) as InboxMessage;
-  const link = HTML.match(/href="([^"]+)"/)?.[1]?.replaceAll("&amp;", "&");
-  if (!link)
-    throw new Error("The local account email did not contain an action link.");
-
-  const origin = new URL(page.url()).origin;
-  if (new URL(link).origin !== origin)
-    throw new Error("The account email points outside the local test app.");
-
-  // Browser diagnostics for these URLs can contain a one-time token.
-  try {
-    await page.goto(link);
-  } catch {
-    throw new Error("The local account email link did not open.");
-  }
-}
-
-async function fillCredentials(page: Page, email: string, password: string) {
-  await page.getByLabel("Email", { exact: true }).fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(password);
-}
 
 test.describe("Supabase accounts", () => {
   test.skip(
@@ -168,6 +108,12 @@ test.describe("Supabase accounts", () => {
       await builder
         .getByRole("link", { name: "Forgot your password?" })
         .click();
+      await expect(
+        builder.getByRole("heading", {
+          name: "Reset your password",
+          exact: true,
+        }),
+      ).toBeVisible();
       await builder.getByLabel("Email", { exact: true }).fill(email);
       await builder.getByRole("button", { name: "Send reset link" }).click();
       await expect(builder.getByRole("status")).toHaveText(
@@ -207,12 +153,41 @@ test.describe("Supabase accounts", () => {
 });
 
 test("sign-up only carries approved return paths", async ({ page }) => {
-  await page.goto("/signup?next=%2F%2Fexample.com");
-  await expect(page.locator('input[name="next"]')).toHaveValue("/");
-  await page.goto("/signup?next=%2Fauth%2Fcallback");
-  await expect(page.locator('input[name="next"]')).toHaveValue("/");
-  await page.goto("/signup?next=%2Fexplore%3Fq%3Ddesign");
-  await expect(page.locator('input[name="next"]')).toHaveValue(
-    "/explore?q=design",
+  for (const [destination, expected] of [
+    ["//example.com", "/"],
+    ["/auth/callback", "/"],
+    ["/explore?q=design", "/explore?q=design"],
+  ]) {
+    await page.goto(`/signup?next=${encodeURIComponent(destination)}`);
+    await expect(
+      page.getByRole("heading", { name: "Join Playground" }),
+    ).toBeVisible();
+    const destinations = page.locator('input[name="next"]');
+    await expect(destinations.first()).toBeAttached();
+    for (const field of await destinations.all())
+      await expect(field).toHaveValue(expected);
+  }
+});
+
+test("Google sign-in hands the return destination to Supabase using PKCE", async ({
+  page,
+}) => {
+  test.skip(
+    process.env.PLAYGROUND_GOOGLE_SIGN_IN !== "true" ||
+      !process.env.PLAYWRIGHT_MAILPIT_URL,
+    "Requires the local Auth integration with Google sign-in enabled.",
   );
+  await page.route("**/auth/v1/authorize?*", (route) =>
+    route.fulfill({ body: "OAuth handoff", contentType: "text/plain" }),
+  );
+  await page.goto("/login?next=%2Fsaved");
+  await page.getByRole("button", { name: "Continue with Google" }).click();
+  await expect(page).toHaveURL(/\/auth\/v1\/authorize\?/);
+  const params = new URL(page.url()).searchParams;
+  expect(params.get("provider")).toBe("google");
+  expect(params.get("code_challenge_method")?.toLowerCase()).toBe("s256");
+  expect(params.get("code_challenge")).toBeTruthy();
+  const callback = new URL(params.get("redirect_to")!);
+  expect(callback.pathname).toBe("/auth/callback");
+  expect(callback.searchParams.get("next")).toBe("/saved");
 });
