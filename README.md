@@ -17,6 +17,8 @@ Open http://localhost:3000. Guest browsing, search, category filtering, sample p
 
 With Supabase configured, people can verify accounts, edit profiles, publish problems, request connections, and share contact details after acceptance. Home and Explore read published posts from the database. An empty database starts with an empty feed. When Supabase is absent, the app shows a labeled sample feed and a draft preview.
 
+Members can add a profile picture or post cover, like and discuss problems, and keep a private list of saved posts. Explore supports people search and filters for skills, purpose, work arrangement, and experience. Home suggests open posts that match a member’s skills or interests. The website supports light and dark appearances and home-screen installation.
+
 ## Checks
 
 ```sh
@@ -42,16 +44,18 @@ Run the PostgreSQL permission checks against your local Supabase database using 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/integration/categories.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/integration/profiles.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/integration/launch.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/integration/engagement.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/integration/images.sql
 ```
 
 Run the account browser suite against the local Supabase stack and Mailpit. Use a dedicated local test database because the suite creates accounts, profiles, and posts.
 
 ```sh
-NEXT_PUBLIC_APP_URL=http://127.0.0.1:3100 npm run build
-NEXT_PUBLIC_APP_URL=http://127.0.0.1:3100 PLAYWRIGHT_MAILPIT_URL=http://127.0.0.1:54324 npm test
+NEXT_PUBLIC_APP_URL=http://127.0.0.1:3100 PLAYGROUND_GOOGLE_SIGN_IN=true npm run build
+NEXT_PUBLIC_APP_URL=http://127.0.0.1:3100 PLAYGROUND_GOOGLE_SIGN_IN=true PLAYWRIGHT_MAILPIT_URL=http://127.0.0.1:54324 npm test
 ```
 
-Without `PLAYWRIGHT_MAILPIT_URL`, Playwright runs the guest and return-path checks and skips the tests that create accounts and posts.
+The live suite uses Auth, PostgreSQL, Supabase Storage, and Mailpit. Without `PLAYWRIGHT_MAILPIT_URL`, Playwright runs the guest and validation checks. The Google test verifies the OAuth handoff. Use the launch runbook to verify actual consent with the hosted provider.
 
 ## Hosted Supabase and Vercel
 

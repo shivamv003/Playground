@@ -4,6 +4,7 @@ import { z } from "zod";
 import { ActionForm } from "@/components/action-form";
 import { PageIntro } from "@/components/page-intro";
 import { requireMember } from "@/features/auth/member";
+import { ImageEditor } from "@/features/media/image-editor";
 import { setProblemStatus } from "@/features/problems/problem-actions";
 import { findProblem, listCategories } from "@/features/problems/problem-data";
 import { ProblemForm } from "@/features/problems/problem-form";
@@ -16,8 +17,10 @@ export const metadata = { title: "Edit problem", robots: { index: false } };
 
 export default async function EditProblemPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ image?: string }>;
 }) {
   const { slug } = await params;
   if (!z.uuid().safeParse(slug).success) notFound();
@@ -72,6 +75,12 @@ export default async function EditProblemPage({
         categories={catalog.data ?? []}
         initial={problemDraftSchema.parse(problem)}
       />
+      {(await searchParams).image === "retry" && (
+        <p className="notice" role="status">
+          Your problem was published. Upload its cover again below.
+        </p>
+      )}
+      <ImageEditor kind="covers" id={slug} version={problem.cover_version} />
     </>
   );
 }

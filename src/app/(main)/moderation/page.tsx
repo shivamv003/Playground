@@ -16,6 +16,8 @@ export const metadata = { title: "Moderation", robots: { index: false } };
 type Report = {
   id: string;
   problem_id: string | null;
+  comment_id: string | null;
+  comment: { problem_id: string; body: string | null } | null;
   reason: ReportReason;
   details: string;
   problem: { title: string } | null;
@@ -38,7 +40,7 @@ export default async function ModerationPage({
   const { data, error } = await supabase
     .from("reports")
     .select(
-      "id,problem_id,reason,details,problem:problems(title),person:profiles!reports_reported_user_id_fkey(username,display_name)",
+      "id,problem_id,comment_id,reason,details,problem:problems(title),comment:problem_comments(problem_id,body),person:profiles!reports_reported_user_id_fkey(username,display_name)",
     )
     .eq("status", "open")
     .order("created_at")
@@ -67,6 +69,12 @@ export default async function ModerationPage({
                   <Link href={`/problems/${report.problem_id}`}>
                     {report.problem?.title ?? "Reported problem"}
                   </Link>
+                ) : report.comment ? (
+                  <Link
+                    href={`/problems/${report.comment.problem_id}#comments`}
+                  >
+                    Reported comment
+                  </Link>
                 ) : report.person ? (
                   <Link href={`/people/${report.person.username}`}>
                     {report.person.display_name}
@@ -75,6 +83,11 @@ export default async function ModerationPage({
                   "Reported profile"
                 )}
               </h2>
+              {report.comment_id && (
+                <blockquote className="user-copy">
+                  {report.comment?.body ?? "This comment has been deleted."}
+                </blockquote>
+              )}
               <p>
                 <strong>{reportReasons[report.reason]}</strong>
               </p>
@@ -98,6 +111,9 @@ export default async function ModerationPage({
                     <option value="resolved">Mark reviewed</option>
                     {report.problem_id && (
                       <option value="remove_problem">Remove problem</option>
+                    )}
+                    {report.comment_id && report.comment?.body && (
+                      <option value="remove_comment">Remove comment</option>
                     )}
                   </select>
                 </div>

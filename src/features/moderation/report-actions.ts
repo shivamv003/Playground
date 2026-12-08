@@ -9,7 +9,10 @@ import { mutationStatus } from "@/lib/supabase/mutation-status";
 import { reportReasonCodes, type ReportTarget } from "./report-validation";
 
 const reportSchema = z.object({
-  target: z.object({ kind: z.enum(["problem", "profile"]), id: z.uuid() }),
+  target: z.object({
+    kind: z.enum(["problem", "profile", "comment"]),
+    id: z.uuid(),
+  }),
   reason: z.enum(reportReasonCodes),
   details: z.string().trim().max(500),
 });
@@ -31,9 +34,9 @@ export async function submitReport(
       message: "Choose a report reason and check your details.",
     };
   const { supabase } = await requireMember(safeReturnPath(next));
-  const { error } = await supabase.rpc("submit_playground_report", {
-    target_problem: target.kind === "problem" ? target.id : null,
-    target_user: target.kind === "profile" ? target.id : null,
+  const { error } = await supabase.rpc("submit_content_report", {
+    target_kind: target.kind,
+    target_id: target.id,
     report_reason: input.data.reason,
     report_details: input.data.details,
   });
@@ -57,7 +60,12 @@ export async function reviewReport(
   const input = z
     .object({
       id: z.uuid(),
-      decision: z.enum(["dismissed", "resolved", "remove_problem"]),
+      decision: z.enum([
+        "dismissed",
+        "resolved",
+        "remove_problem",
+        "remove_comment",
+      ]),
     })
     .safeParse({ id, decision: form.get("decision") });
   if (!input.success)
@@ -73,6 +81,9 @@ export async function reviewReport(
     revalidatePath("/explore");
     revalidatePath("/problems/[slug]", "page");
     revalidatePath("/my-posts");
+    revalidatePath("/saved");
+    revalidatePath("/activity");
+    revalidatePath("/people/[username]", "page");
   }
   return mutationStatus(
     error,

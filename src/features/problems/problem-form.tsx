@@ -6,6 +6,7 @@ import { idleAuthState } from "@/features/auth/auth-state";
 import { AuthStatus } from "@/features/auth/auth-status";
 import type { ProblemCategory } from "./problem-data";
 import { saveProblem } from "./problem-actions";
+import { ImageInput } from "@/features/media/image-input";
 import {
   blankProblem,
   collaborationModes,
@@ -128,6 +129,7 @@ export function ProblemForm({
           <details className="form-details">
             <summary>Optional collaboration details</summary>
             <div className="form-stack">
+              {!demo && !id && <ImageInput label="Cover image (optional)" />}
               <div className="form-field">
                 <label htmlFor="motivation">Why it matters</label>
                 <textarea {...field("motivation")} rows={3} maxLength={1000} />
@@ -135,6 +137,22 @@ export function ProblemForm({
               <div className="form-field">
                 <label htmlFor="approach">Proposed approach</label>
                 <textarea {...field("approach")} rows={3} maxLength={1000} />
+              </div>
+              <div className="form-field">
+                <label htmlFor="roles">Roles needed</label>
+                <input
+                  {...field("roles")}
+                  maxLength={180}
+                  placeholder="e.g. Designer, researcher"
+                />
+              </div>
+              <div className="form-field">
+                <label htmlFor="tags">Tags</label>
+                <input
+                  {...field("tags")}
+                  maxLength={160}
+                  placeholder="e.g. Food waste, campus life"
+                />
               </div>
               <div className="form-field">
                 <label htmlFor="commitment">Time commitment</label>

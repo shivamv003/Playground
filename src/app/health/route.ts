@@ -27,13 +27,16 @@ async function checkDatabase(url: string, key: string) {
         detectSessionInUrl: false,
       },
     });
-    const { error } = await supabase
-      .from("problems")
-      .select("id", { head: true })
-      .in("status", ["open", "closed"])
-      .limit(1)
-      .abortSignal(AbortSignal.timeout(4500));
-    return !error;
+    const signal = AbortSignal.timeout(4500);
+    const [posts, engagement] = await Promise.all([
+      supabase
+        .from("problems")
+        .select("id,skill_keys,cover_version", { head: true })
+        .limit(1)
+        .abortSignal(signal),
+      supabase.rpc("problem_engagement", { targets: [] }).abortSignal(signal),
+    ]);
+    return !posts.error && !engagement.error;
   } catch {
     return false;
   }

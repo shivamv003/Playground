@@ -68,6 +68,9 @@ export default async function ProfilePage() {
         <>
           <ProfileSummary profile={profile} />
           <div className="profile-actions">
+            <Link className="button button-outline" href="/saved">
+              Saved problems
+            </Link>
             <Link className="button button-primary" href="/profile/edit">
               Edit profile
             </Link>

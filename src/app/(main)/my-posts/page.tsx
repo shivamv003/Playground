@@ -2,7 +2,7 @@ import Link from "next/link";
 import { PageIntro } from "@/components/page-intro";
 import { Pagination } from "@/components/pagination";
 import { requireMember } from "@/features/auth/member";
-import { ProblemCard } from "@/features/discovery/problem-card";
+import { ProblemGrid } from "@/features/discovery/problem-grid";
 import { listProblems } from "@/features/problems/problem-data";
 import { pageNumber } from "@/features/problems/pagination";
 
@@ -15,7 +15,11 @@ export default async function MyPostsPage({
 }) {
   const page = pageNumber((await searchParams).page);
   const { supabase, userId } = await requireMember("/my-posts", true);
-  const result = await listProblems(supabase, { page, ownerId: userId });
+  const result = await listProblems(supabase, {
+    page,
+    ownerId: userId,
+    includeUnpublished: true,
+  });
 
   return (
     <>
@@ -31,11 +35,7 @@ export default async function MyPostsPage({
           We couldn’t load your posts. Refresh the page to try again.
         </p>
       ) : result.problems.length ? (
-        <div className="problem-grid">
-          {result.problems.map((problem) => (
-            <ProblemCard key={problem.slug} problem={problem} />
-          ))}
-        </div>
+        <ProblemGrid problems={result.problems} supabase={supabase} />
       ) : (
         <section className="empty-state">
           <h2>

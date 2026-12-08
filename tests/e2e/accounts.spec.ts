@@ -153,12 +153,41 @@ test.describe("Supabase accounts", () => {
 });
 
 test("sign-up only carries approved return paths", async ({ page }) => {
-  await page.goto("/signup?next=%2F%2Fexample.com");
-  await expect(page.locator('input[name="next"]')).toHaveValue("/");
-  await page.goto("/signup?next=%2Fauth%2Fcallback");
-  await expect(page.locator('input[name="next"]')).toHaveValue("/");
-  await page.goto("/signup?next=%2Fexplore%3Fq%3Ddesign");
-  await expect(page.locator('input[name="next"]')).toHaveValue(
-    "/explore?q=design",
+  for (const [destination, expected] of [
+    ["//example.com", "/"],
+    ["/auth/callback", "/"],
+    ["/explore?q=design", "/explore?q=design"],
+  ]) {
+    await page.goto(`/signup?next=${encodeURIComponent(destination)}`);
+    await expect(
+      page.getByRole("heading", { name: "Join Playground" }),
+    ).toBeVisible();
+    const destinations = page.locator('input[name="next"]');
+    await expect(destinations.first()).toBeAttached();
+    for (const field of await destinations.all())
+      await expect(field).toHaveValue(expected);
+  }
+});
+
+test("Google sign-in hands the return destination to Supabase using PKCE", async ({
+  page,
+}) => {
+  test.skip(
+    process.env.PLAYGROUND_GOOGLE_SIGN_IN !== "true" ||
+      !process.env.PLAYWRIGHT_MAILPIT_URL,
+    "Requires the local Auth integration with Google sign-in enabled.",
   );
+  await page.route("**/auth/v1/authorize?*", (route) =>
+    route.fulfill({ body: "OAuth handoff", contentType: "text/plain" }),
+  );
+  await page.goto("/login?next=%2Fsaved");
+  await page.getByRole("button", { name: "Continue with Google" }).click();
+  await expect(page).toHaveURL(/\/auth\/v1\/authorize\?/);
+  const params = new URL(page.url()).searchParams;
+  expect(params.get("provider")).toBe("google");
+  expect(params.get("code_challenge_method")?.toLowerCase()).toBe("s256");
+  expect(params.get("code_challenge")).toBeTruthy();
+  const callback = new URL(params.get("redirect_to")!);
+  expect(callback.pathname).toBe("/auth/callback");
+  expect(callback.searchParams.get("next")).toBe("/saved");
 });

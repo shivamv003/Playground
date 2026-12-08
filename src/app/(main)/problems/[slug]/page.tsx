@@ -5,10 +5,14 @@ import { z } from "zod";
 import { SampleProblemPage } from "@/features/discovery/sample-problem-page";
 import { sampleProblems } from "@/features/discovery/sample-problems";
 import { findProblem } from "@/features/problems/problem-data";
+import { pageNumber } from "@/features/problems/pagination";
 import { PublishedProblemPage } from "@/features/problems/published-problem-page";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
-type ProblemPageProps = { params: Promise<{ slug: string }> };
+type ProblemPageProps = {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ comments?: string }>;
+};
 
 const loadPublicProblem = cache(async (slug: string) => {
   if (!z.uuid().safeParse(slug).success) return null;
@@ -49,7 +53,10 @@ export async function generateMetadata({
   };
 }
 
-export default async function ProblemPage({ params }: ProblemPageProps) {
+export default async function ProblemPage({
+  params,
+  searchParams,
+}: ProblemPageProps) {
   const { slug } = await params;
   const sample = sampleProblems.find((entry) => entry.slug === slug);
   if (sample) return <SampleProblemPage problem={sample} />;
@@ -57,6 +64,10 @@ export default async function ProblemPage({ params }: ProblemPageProps) {
   const record = await loadPublicProblem(slug);
   if (!record) notFound();
   return (
-    <PublishedProblemPage problem={record.problem} supabase={record.supabase} />
+    <PublishedProblemPage
+      problem={record.problem}
+      supabase={record.supabase}
+      commentPage={pageNumber((await searchParams).comments)}
+    />
   );
 }

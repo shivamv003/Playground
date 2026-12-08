@@ -20,4 +20,12 @@
 
 Hosted projects require configuration, deployment, and acceptance checks. Follow the [launch runbook](LAUNCH.md).
 
-Likes, comments, bookmarks, richer recommendations, dark mode, PWA support, and native apps remain later product milestones.
+## Discovery and engagement
+
+- Like and unlike public problems, comment, delete your own comments, and report inappropriate comments. Moderators can remove reported comments.
+- Save problems privately and revisit them from your profile. Authors see recent likes and comments in Activity.
+- Find people by name, skill, or interest. Browse a person's published problems or filter opportunities by required skill, collaboration purpose, work arrangement, experience, and open requests.
+- Receive basic skill and interest matches for open posts. Upload optional profile and cover images using Supabase Storage.
+- Choose a light, dark, or system appearance. Install Playground on a home screen and get a reconnect page when offline.
+
+Native mobile apps, semantic matching, and outbound activity notifications are later milestones in the product brief.

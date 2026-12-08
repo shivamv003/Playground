@@ -1,9 +1,13 @@
 import { ArrowRight, ArrowUpRight, Compass, Plus } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { listProblems } from "@/features/problems/problem-data";
+import {
+  listProblems,
+  listRecommendedProblems,
+} from "@/features/problems/problem-data";
+import { getViewerId } from "@/features/auth/viewer";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { ProblemCard } from "@/features/discovery/problem-card";
+import { ProblemGrid } from "@/features/discovery/problem-grid";
 import {
   exploreCategoryHref,
   featuredCategories,
@@ -12,7 +16,11 @@ import {
 
 export default async function HomePage() {
   const supabase = await createServerSupabaseClient({ readOnly: true });
-  const live = supabase ? await listProblems(supabase, { pageSize: 6 }) : null;
+  const viewerId = supabase ? await getViewerId() : null;
+  const [live, recommendations] = await Promise.all([
+    supabase ? listProblems(supabase, { pageSize: 6 }) : null,
+    supabase && viewerId ? listRecommendedProblems(supabase) : null,
+  ]);
   const problems = live?.problems ?? sampleProblems;
 
   return (
@@ -73,6 +81,17 @@ export default async function HomePage() {
         </ul>
       </section>
 
+      {recommendations && recommendations.problems.length > 0 && (
+        <section className="feed-section" aria-labelledby="recommended-title">
+          <div className="section-heading">
+            <h2 id="recommended-title">For your skills and interests</h2>
+          </div>
+          <ProblemGrid
+            problems={recommendations.problems}
+            supabase={supabase}
+          />
+        </section>
+      )}
       <section className="feed-section" aria-labelledby="feed-title">
         <div className="section-heading feed-heading">
           <div>
@@ -95,11 +114,7 @@ export default async function HomePage() {
             We couldn’t load the feed. Refresh the page to try again.
           </p>
         ) : problems.length ? (
-          <div className="problem-grid">
-            {problems.map((problem) => (
-              <ProblemCard key={problem.slug} problem={problem} />
-            ))}
-          </div>
+          <ProblemGrid problems={problems} supabase={supabase} />
         ) : (
           <div className="empty-state">
             <h3>Be the first to post a problem</h3>

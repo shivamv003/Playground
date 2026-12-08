@@ -6,4 +6,8 @@ Reusable visual primitives and the shell live in `src/components`. Sample proble
 
 Confirmation and recovery email links open forms. They consume their one-time tokens only when the user submits the form. OAuth uses a code exchange with PKCE. Auth return paths are restricted to known application pages. PostgreSQL ties every profile write to the verified viewer ID, and public profile queries select only display fields.
 
-When live data is introduced, server mutations should validate inputs before calling the data layer. PostgreSQL constraints and row-level security enforce ownership and privacy even if requests bypass the interface. Multi-row transitions, such as accepting a request and creating a connection, belong in transactions.
+Server Actions validate mutations and PostgreSQL enforces ownership, rate limits, and connection state changes. The generated Supabase schema types live in `src/lib/supabase/database.types.ts`. Regenerate them after a migration with `supabase gen types typescript --local --schema public`.
+
+Engagement controls request totals and viewer-specific state once per grid. Reactions use explicit desired states, and comment submissions carry a unique ID so a retry cannot duplicate the comment. PostgreSQL indexes handle search and exact skill filters.
+
+The media feature decodes JPEG, PNG, and WebP uploads, strips metadata, and stores a bounded WebP image at a fixed path in a private Supabase Storage bucket. The image route checks storage access on each request. The service worker supplies a static reconnect page when document navigation fails and stores no account data.

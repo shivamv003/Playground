@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { idleAuthState } from "@/features/auth/auth-state";
 import { AuthStatus } from "@/features/auth/auth-status";
 import { saveProfile } from "./actions";
+import { ImageInput } from "@/features/media/image-input";
 import type { ProfileContent } from "./profile-validation";
 
 export function ProfileForm({
@@ -21,6 +22,10 @@ export function ProfileForm({
     bio: profile?.bio ?? "",
     skills: profile?.skills.join(", ") ?? "",
     interests: profile?.interests.join(", ") ?? "",
+    availability: profile?.availability ?? "",
+    preferred_collaboration: profile?.preferred_collaboration ?? "",
+    experience: profile?.experience ?? "",
+    portfolio_url: profile?.portfolio_url ?? "",
   });
 
   function bindField(field: keyof typeof values) {
@@ -110,6 +115,50 @@ export function ProfileForm({
         <p id="profile-tags-hint" className="field-hint">
           Separate items with commas. Add up to 10 skills and 10 interests.
         </p>
+        <details className="form-details">
+          <summary>Optional public profile details</summary>
+          <div className="form-stack">
+            {!profile && <ImageInput label="Profile picture (optional)" />}
+            <div className="form-field">
+              <label htmlFor="availability">Availability</label>
+              <input
+                {...bindField("availability")}
+                maxLength={100}
+                placeholder="e.g. Weekends"
+              />
+            </div>
+            <div className="form-field">
+              <label htmlFor="preferred_collaboration">
+                Collaboration preferences
+              </label>
+              <input
+                {...bindField("preferred_collaboration")}
+                maxLength={100}
+                placeholder="e.g. Remote side projects"
+              />
+            </div>
+            <div className="form-field">
+              <label htmlFor="experience">Experience</label>
+              <input
+                {...bindField("experience")}
+                maxLength={80}
+                placeholder="e.g. Two years in design"
+              />
+            </div>
+            <div className="form-field">
+              <label htmlFor="portfolio_url">Public portfolio URL</label>
+              <input
+                {...bindField("portfolio_url")}
+                type="url"
+                maxLength={300}
+                placeholder="https://"
+              />
+              <span className="field-hint">
+                Anyone visiting your profile can open this link.
+              </span>
+            </div>
+          </div>
+        </details>
         <button className="button button-primary" type="submit">
           {pending ? "Saving…" : "Save profile"}
         </button>

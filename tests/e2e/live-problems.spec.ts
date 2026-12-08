@@ -1,47 +1,9 @@
 import { randomUUID } from "node:crypto";
-import {
-  expect,
-  test,
-  type APIRequestContext,
-  type Page,
-} from "@playwright/test";
-import {
-  fillCredentials,
-  mailpitUrl,
-  openAccountEmail,
-} from "./account-fixtures";
+import path from "node:path";
+import { expect, test } from "@playwright/test";
+import { mailpitUrl, signUpAndPublishProfile } from "./account-fixtures";
 
 test.use({ trace: "off" });
-
-async function signUpAndPublishProfile(
-  page: Page,
-  request: APIRequestContext,
-  displayName: string,
-) {
-  await expect(
-    page.getByRole("heading", { name: "Join Playground", exact: true }),
-  ).toBeVisible();
-  const key = randomUUID().slice(0, 8);
-  const email = `live-${key}@example.com`;
-  await fillCredentials(page, email, `Local-test-${randomUUID()}`);
-  await page.getByRole("button", { name: "Create an account" }).click();
-  await expect(page.getByRole("status")).toHaveText(/Check your inbox/);
-  await openAccountEmail(
-    request,
-    page,
-    email,
-    "Confirm your Playground account",
-  );
-  await page
-    .getByRole("button", { name: "Confirm email", exact: true })
-    .click();
-  await expect(
-    page.getByRole("heading", { name: "Set up your profile" }),
-  ).toBeVisible();
-  await page.getByLabel("Display name").fill(displayName);
-  await page.getByLabel("Username").fill(`live_${key}`);
-  await page.getByRole("button", { name: "Save profile" }).click();
-}
 
 test("publish, discover, connect, share, report, and archive a live problem", async ({
   page: owner,
@@ -63,7 +25,14 @@ test("publish, discover, connect, share, report, and archive a live problem", as
   const title = `Build a neighborhood accessibility map ${key}`;
   const contact = `selected-${key}@example.com`;
   await owner.goto("/signup?next=%2Fcreate");
-  await signUpAndPublishProfile(owner, request, "Neighborhood Organizer");
+  const image = path.resolve("public/icons/playground-192.png");
+  await signUpAndPublishProfile(
+    owner,
+    request,
+    "Neighborhood Organizer",
+    "",
+    image,
+  );
   await expect(
     owner.getByRole("heading", { name: "Post a problem" }),
   ).toBeVisible();
@@ -77,6 +46,10 @@ test("publish, discover, connect, share, report, and archive a live problem", as
     .getByLabel("Category", { exact: true })
     .selectOption({ label: "Accessibility" });
   await owner.getByLabel("Skills needed").fill(`Surveying ${key}, Design`);
+  await owner
+    .getByText("Optional collaboration details", { exact: true })
+    .click();
+  await owner.getByLabel("Cover image (optional)").setInputFiles(image);
   await owner.getByRole("button", { name: "Preview problem" }).click();
   await expect(
     owner.getByRole("heading", { name: title, exact: true }),
@@ -86,6 +59,18 @@ test("publish, discover, connect, share, report, and archive a live problem", as
     owner.getByRole("link", { name: "Manage problem" }),
   ).toBeVisible();
   const problemUrl = owner.url();
+  const cover = owner.getByRole("img", { name: `Cover image for ${title}` });
+  await expect(cover).toBeVisible();
+  const coverPath = await cover.getAttribute("src");
+  expect(coverPath).toMatch(/^\/media\/covers\//);
+  expect((await request.get(coverPath!)).headers()["content-type"]).toBe(
+    "image/webp",
+  );
+  const avatar = owner.locator("header .avatar img");
+  await expect(avatar).toBeVisible();
+  expect(
+    (await request.get((await avatar.getAttribute("src"))!)).status(),
+  ).toBe(200);
   expect(new URL(problemUrl).pathname).toMatch(/^\/problems\/[\da-f-]{36}$/);
 
   const builderContext = await browser.newContext({ baseURL });
@@ -172,6 +157,16 @@ test("publish, discover, connect, share, report, and archive a live problem", as
     );
 
     await owner.goto(problemUrl + "/edit");
+    const imageEditor = owner.getByRole("region", {
+      name: "Cover image",
+      exact: true,
+    });
+    await imageEditor.getByRole("button", { name: "Remove image" }).click();
+    await expect(imageEditor.getByRole("img")).toHaveCount(0);
+    expect((await request.get(coverPath!)).status()).toBe(404);
+    await imageEditor.getByLabel("Choose cover image").setInputFiles(image);
+    await imageEditor.getByRole("button", { name: "Upload image" }).click();
+    await expect(imageEditor.getByRole("img")).toBeVisible();
     await owner
       .getByLabel("Problem title / idea title", { exact: true })
       .fill(title + " updated");
@@ -187,6 +182,7 @@ test("publish, discover, connect, share, report, and archive a live problem", as
     await owner.getByRole("button", { name: "Archive problem" }).click();
     await expect(owner.getByText("Archived", { exact: true })).toBeVisible();
     await guest.goto(problemUrl);
+    expect((await request.get(coverPath!)).status()).toBe(404);
     await expect(
       guest.getByRole("heading", { name: "Page not found" }),
     ).toBeVisible();

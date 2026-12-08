@@ -17,4 +17,7 @@ export const reportReasons: Record<ReportReason, string> = {
   other: "Other",
 };
 
-export type ReportTarget = { kind: "problem" | "profile"; id: string };
+export type ReportTarget = {
+  kind: "problem" | "profile" | "comment";
+  id: string;
+};

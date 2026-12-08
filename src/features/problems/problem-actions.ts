@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { AuthState } from "@/features/auth/auth-state";
 import { requireMember } from "@/features/auth/member";
+import { optionalImage, storeImage } from "@/features/media/image-storage";
 import { managedStatuses, publishProblemSchema } from "./problem-validation";
 
 function refreshDiscovery(problemId: string) {
@@ -13,6 +14,7 @@ function refreshDiscovery(problemId: string) {
     "/explore",
     "/my-posts",
     "/activity",
+    "/saved",
     `/problems/${problemId}`,
   ]) {
     revalidatePath(path);
@@ -31,6 +33,8 @@ export async function saveProblem(
   const input = publishProblemSchema.safeParse(Object.fromEntries(form));
   if (!input.success)
     return { status: "error", message: input.error.issues[0].message };
+  const cover = !id ? await optionalImage(form, "covers") : null;
+  if (cover?.error) return { status: "error", message: cover.error };
 
   const mutation = id
     ? supabase
@@ -53,6 +57,10 @@ export async function saveProblem(
     };
 
   refreshDiscovery(data.id);
+  if (cover?.data) {
+    const upload = await storeImage(supabase, "covers", data.id, cover.data);
+    if (upload.error) redirect(`/problems/${data.id}/edit?image=retry`);
+  }
   redirect(`/problems/${data.id}`);
 }
 

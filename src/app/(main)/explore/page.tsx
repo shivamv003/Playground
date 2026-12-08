@@ -2,13 +2,18 @@ import { Search } from "lucide-react";
 import Link from "next/link";
 import { PageIntro } from "@/components/page-intro";
 import { Pagination } from "@/components/pagination";
-import { ProblemCard } from "@/features/discovery/problem-card";
+import { ProblemGrid } from "@/features/discovery/problem-grid";
 import {
   featuredCategories,
   sampleProblems,
 } from "@/features/discovery/sample-problems";
 import { pageNumber } from "@/features/problems/pagination";
 import { listCategories, listProblems } from "@/features/problems/problem-data";
+import {
+  collaborationModes,
+  experienceLevels,
+  purposes,
+} from "@/features/problems/problem-validation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Explore" };
@@ -28,6 +33,20 @@ export default async function ExplorePage({
   const page = pageNumber(params.page);
   const acceptingOnly = params.open === "1";
   const supabase = await createServerSupabaseClient({ readOnly: true });
+  const skill =
+    supabase && typeof params.skill === "string"
+      ? params.skill.trim().slice(0, 80)
+      : "";
+  const purpose = supabase
+    ? purposes.find((value) => value === params.purpose)
+    : undefined;
+  const mode = supabase
+    ? collaborationModes.find((value) => value === params.mode)
+    : undefined;
+  const experience = supabase
+    ? experienceLevels.find((value) => value === params.experience)
+    : undefined;
+  const extraFilters = Boolean(skill || purpose || mode || experience);
   const catalog = supabase ? await listCategories(supabase) : null;
   const categories = catalog
     ? (catalog.data ?? [])
@@ -48,6 +67,10 @@ export default async function ExplorePage({
           categoryId: category?.id,
           page,
           acceptingOnly,
+          skill,
+          purpose,
+          mode,
+          experience,
         })
       : null;
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -73,9 +96,14 @@ export default async function ExplorePage({
     if (query) next.set("q", query);
     if (category) next.set("category", category.slug);
     if (acceptingOnly) next.set("open", "1");
+    if (skill) next.set("skill", skill);
+    if (purpose) next.set("purpose", purpose);
+    if (mode) next.set("mode", mode);
+    if (experience) next.set("experience", experience);
     if (nextPage > 1) next.set("page", String(nextPage));
     return next.size ? `/explore?${next}` : "/explore";
   }
+  const filtered = Boolean(query || category || acceptingOnly || extraFilters);
 
   return (
     <>
@@ -83,9 +111,17 @@ export default async function ExplorePage({
         title="Explore problems"
         description="Find a problem that sparks your curiosity or calls for your skills."
       />
+      {supabase && (
+        <nav className="discovery-tabs" aria-label="Explore">
+          <Link href="/explore" aria-current="page">
+            Problems
+          </Link>
+          <Link href="/people">People</Link>
+        </nav>
+      )}
       <form
         action="/explore"
-        className="search-form"
+        className="search-form discovery-search"
         aria-label="Search problems"
         role="search"
         key={searchHref(page)}
@@ -132,6 +168,60 @@ export default async function ExplorePage({
         <button className="button button-primary" type="submit">
           Search
         </button>
+        {supabase && (
+          <details
+            className="advanced-filters"
+            open={extraFilters || undefined}
+          >
+            <summary>More filters</summary>
+            <div className="filter-fields">
+              <div className="form-field">
+                <label htmlFor="skill">Required skill</label>
+                <input
+                  id="skill"
+                  name="skill"
+                  maxLength={80}
+                  defaultValue={skill}
+                  placeholder="e.g. Design"
+                />
+              </div>
+              {[
+                {
+                  name: "purpose",
+                  label: "Purpose",
+                  choices: purposes,
+                  value: purpose,
+                },
+                {
+                  name: "mode",
+                  label: "Work arrangement",
+                  choices: collaborationModes,
+                  value: mode,
+                },
+                {
+                  name: "experience",
+                  label: "Experience",
+                  choices: experienceLevels,
+                  value: experience,
+                },
+              ].map((filter) => (
+                <div key={filter.name} className="form-field">
+                  <label htmlFor={filter.name}>{filter.label}</label>
+                  <select
+                    id={filter.name}
+                    name={filter.name}
+                    defaultValue={filter.value ?? ""}
+                  >
+                    <option value="">All</option>
+                    {filter.choices.map((choice) => (
+                      <option key={choice}>{choice}</option>
+                    ))}
+                  </select>
+                </div>
+              ))}
+            </div>
+          </details>
+        )}
       </form>
       <section aria-labelledby="results-title">
         <div className="section-heading">
@@ -139,7 +229,7 @@ export default async function ExplorePage({
             {category?.name ?? "Results"}{" "}
             {!supabase && <span className="sample-label">Sample problems</span>}
           </h2>
-          {(query || category || acceptingOnly) && (
+          {filtered && (
             <Link href="/explore" className="text-link">
               Clear filters
             </Link>
@@ -150,21 +240,17 @@ export default async function ExplorePage({
             We couldn’t load the results. Refresh the page to try again.
           </p>
         ) : results.length ? (
-          <div className="problem-grid">
-            {results.map((problem) => (
-              <ProblemCard key={problem.slug} problem={problem} />
-            ))}
-          </div>
+          <ProblemGrid problems={results} supabase={supabase} />
         ) : (
           <div className="empty-state">
             <Search size={28} aria-hidden="true" />
             <h3>No problems found</h3>
             <p>
-              {query || category || acceptingOnly
+              {filtered
                 ? "Try a different keyword or browse all categories."
                 : "New problems will appear here when builders publish them."}
             </p>
-            {query || category || acceptingOnly ? (
+            {filtered ? (
               <Link href="/explore" className="button button-outline">
                 Clear search
               </Link>

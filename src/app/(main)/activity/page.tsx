@@ -15,6 +15,7 @@ import {
   listShares,
 } from "@/features/connections/connection-data";
 import { RequestCard } from "@/features/connections/request-card";
+import { listPostUpdates } from "@/features/engagement/engagement-data";
 import { pageNumber } from "@/features/problems/pagination";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -62,10 +63,11 @@ export default async function ActivityPage({
     );
   }
 
-  const [requests, events, blocks] = await Promise.all([
+  const [requests, events, blocks, updates] = await Promise.all([
     listRequests(supabase, page),
     listActivityEvents(supabase),
     listBlocks(supabase),
+    page === 1 ? listPostUpdates(supabase) : null,
   ]);
   const visible = requests.data?.slice(0, activityPageSize) ?? [];
   const accepted = visible
@@ -79,7 +81,11 @@ export default async function ActivityPage({
         title="Activity"
         description="Keep up with connection requests and replies."
       />
-      {(requests.error || events.error || blocks.error || shares.error) && (
+      {(requests.error ||
+        events.error ||
+        blocks.error ||
+        shares.error ||
+        updates?.error) && (
         <p className="notice form-error" role="alert">
           Some activity couldn’t load. Refresh the page to try again.
         </p>
@@ -156,6 +162,29 @@ export default async function ActivityPage({
           next === 1 ? "/activity" : `/activity?page=${next}`
         }
       />
+      {updates?.data && updates.data.length > 0 && (
+        <section
+          className="panel recent-activity"
+          aria-labelledby="post-updates"
+        >
+          <h2 id="post-updates">On your posts</h2>
+          <ul>
+            {updates.data.map((update, index) => (
+              <li key={index}>
+                {update.kind === "like"
+                  ? "Someone liked "
+                  : "Someone commented on "}
+                <Link
+                  className="text-link"
+                  href={`/problems/${update.problem_id}${update.kind === "comment" ? "#comments" : ""}`}
+                >
+                  {update.title}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {page === 1 && Boolean(blocks.data?.length) && (
         <section
           className="panel recent-activity"

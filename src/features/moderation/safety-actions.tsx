@@ -14,36 +14,10 @@ export function SafetyActions({
   blocked: boolean;
   next: string;
 }) {
-  const reasonId = `report-reason-${target.id}`;
-  const detailsId = `report-details-${target.id}`;
-
   return (
     <details className="panel safety-actions">
       <summary>Report or block</summary>
-      <ActionForm
-        action={submitReport.bind(null, target, next)}
-        label={target.kind === "problem" ? "Report problem" : "Report profile"}
-      >
-        <div className="form-field">
-          <label htmlFor={reasonId}>Report reason</label>
-          <select id={reasonId} name="reason" required defaultValue="">
-            <option value="" disabled>
-              Choose a reason
-            </option>
-            {Object.entries(reportReasons).map(([value, label]) => (
-              <option value={value} key={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="form-field">
-          <label htmlFor={detailsId}>
-            Details <span className="optional">(optional)</span>
-          </label>
-          <textarea id={detailsId} name="details" maxLength={500} rows={2} />
-        </div>
-      </ActionForm>
+      <ReportForm target={target} next={next} />
       <div className="safety-block">
         <p>
           {blocked
@@ -56,5 +30,42 @@ export function SafetyActions({
         />
       </div>
     </details>
+  );
+}
+
+export function ReportForm({
+  target,
+  next,
+}: {
+  target: ReportTarget;
+  next: string;
+}) {
+  const reasonId = `report-reason-${target.id}`;
+  const detailsId = `report-details-${target.id}`;
+  return (
+    <ActionForm
+      action={submitReport.bind(null, target, next)}
+      label={`Report ${target.kind}`}
+    >
+      <div className="form-field">
+        <label htmlFor={reasonId}>Report reason</label>
+        <select id={reasonId} name="reason" required defaultValue="">
+          <option value="" disabled>
+            Choose a reason
+          </option>
+          {Object.entries(reportReasons).map(([value, label]) => (
+            <option value={value} key={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="form-field">
+        <label htmlFor={detailsId}>
+          Details <span className="optional">(optional)</span>
+        </label>
+        <textarea id={detailsId} name="details" maxLength={500} rows={2} />
+      </div>
+    </ActionForm>
   );
 }

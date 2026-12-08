@@ -48,6 +48,28 @@ export const profileSchema = z.object({
   bio: z.string().trim().max(400, "Use at most 400 characters for your bio."),
   skills: tagsSchema("skills"),
   interests: tagsSchema("interests"),
+  availability: z.string().trim().max(100).default(""),
+  preferred_collaboration: z.string().trim().max(100).default(""),
+  experience: z.string().trim().max(80).default(""),
+  portfolio_url: z
+    .string()
+    .trim()
+    .max(300)
+    .refine((value) => {
+      if (!value) return true;
+      try {
+        const url = new URL(value);
+        return (
+          url.protocol === "https:" &&
+          !url.username &&
+          !url.password &&
+          /^https:\/\/[^\s/@]+([/?#][^\s]*)?$/.test(value)
+        );
+      } catch {
+        return false;
+      }
+    }, "Enter a public HTTPS portfolio URL.")
+    .default(""),
 });
 
 export type ProfileContent = z.infer<typeof profileSchema>;
